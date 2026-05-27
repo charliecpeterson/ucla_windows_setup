@@ -1,0 +1,47 @@
+@echo off
+setlocal
+
+set "TARGET_USER=__GUEST_ACCOUNT__"
+set "LOG_FILE=C:\Temp\ProfileReset.log"
+set "DELPROF=%SystemRoot%\System32\DelProf2.exe"
+
+if not exist "C:\Temp" mkdir "C:\Temp" >nul 2>&1
+echo [%date% %time%] Startup script began for %TARGET_USER% >> "%LOG_FILE%"
+
+if not exist "%DELPROF%" (
+    echo [%date% %time%] DelProf2.exe was not found at %DELPROF%. Skipping delete. >> "%LOG_FILE%"
+    exit /b 0
+)
+
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$e = Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074; ProviderName='User32'} -MaxEvents 1 -ErrorAction SilentlyContinue; if ($e) { [string]$e.Properties[4].Value }"`) do set "ShutdownType=%%I"
+
+if not defined ShutdownType (
+    echo [%date% %time%] Could not read last User32 1074 event. Skipping delete. >> "%LOG_FILE%"
+    exit /b 0
+)
+
+echo [%date% %time%] Last shutdown type: %ShutdownType% >> "%LOG_FILE%"
+
+if /i "%ShutdownType%"=="power off" goto delete
+if /i "%ShutdownType%"=="shutdown" goto delete
+
+echo [%date% %time%] Last shutdown type was not power off or shutdown. Skipping delete. >> "%LOG_FILE%"
+exit /b 0
+
+:delete
+echo [%date% %time%] Shutdown detected. Deleting %TARGET_USER% profile. >> "%LOG_FILE%"
+"%DELPROF%" /u /id:"%TARGET_USER%" >> "%LOG_FILE%" 2>&1
+
+if exist "C:\Users\%TARGET_USER%" (
+    echo [%date% %time%] Profile still exists after DelProf2. Trying PowerShell profile cleanup fallback. >> "%LOG_FILE%"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$target='%TARGET_USER%'; $log='%LOG_FILE%'; $path=Join-Path 'C:\Users' $target; function Log($m){ Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'ddd MM/dd/yyyy HH:mm:ss.ff'), $m) }; $user=Get-LocalUser -Name $target -ErrorAction SilentlyContinue; $sid=if($user){$user.SID.Value}else{$null}; $profiles=Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { ($sid -and $_.SID -eq $sid) -or ($_.LocalPath -ieq $path) }; if($profiles){ foreach($profile in $profiles){ Log ('Profile object: SID={0}; Path={1}; Loaded={2}; Special={3}; Status={4}' -f $profile.SID,$profile.LocalPath,$profile.Loaded,$profile.Special,$profile.Status); if(-not $profile.Loaded -and -not $profile.Special){ try { $profile | Remove-CimInstance -ErrorAction Stop; Log ('Removed profile object for {0}.' -f $profile.LocalPath) } catch { Log ('Remove-CimInstance failed: {0}' -f $_.Exception.Message) } } else { Log 'Profile object is loaded or special; fallback will not delete it.' } } } else { Log ('No Win32_UserProfile object found for {0}.' -f $target) }; if(Test-Path -LiteralPath $path){ $profilesAfter=Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -ieq $path }; $stillLoaded=$false; foreach($p in $profilesAfter){ if($p.Loaded){ $stillLoaded=$true } }; if(-not $profilesAfter){ try { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop; Log ('Removed leftover profile folder {0}.' -f $path) } catch { Log ('Folder cleanup failed: {0}' -f $_.Exception.Message) } } elseif($stillLoaded) { Log ('Profile folder remains because {0} is loaded.' -f $path) } }" >> "%LOG_FILE%" 2>&1
+)
+
+if exist "C:\Users\%TARGET_USER%" (
+    echo [%date% %time%] Profile still exists after cleanup attempts. >> "%LOG_FILE%"
+) else (
+    echo [%date% %time%] Profile deleted or was not present. >> "%LOG_FILE%"
+)
+
+endlocal
+exit /b 0

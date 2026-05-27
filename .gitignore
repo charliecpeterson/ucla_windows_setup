@@ -1,0 +1,25 @@
+# macOS and editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+
+# Generated package output
+/GuestProfileResetSetupProject/dist/
+
+# Runtime logs copied from Windows test machines
+/newlogs/
+/setuplogs/
+*.log
+
+# Legacy/generated root-level deliverables
+/Guest_Profile_Reset_Shutdown_Only_Package.zip
+/DelProf2.zip
+/DelProf2.exe
+/DelProf2_extract/
+/Install_Guest_Profile_Reset.bat
+/Remove_Guest_Profile_Reset.bat
+/Run_Elevated_Install_Defaults.bat
+/ResetHistoryProfileStartup.cmd
+/README_Guest_Profile_Reset.txt
+/Install_Run_Log.txt

@@ -1,0 +1,21 @@
+Advanced unattended examples
+
+These are optional examples for IT or supervisor use. Run them from an elevated PowerShell prompt inside the package folder.
+
+Install with a custom guest account name and no autologon:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-GuestProfileReset.ps1 -GuestAccountName "MuseumGuest"
+
+Install with a custom guest account name and autologon:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-GuestProfileReset.ps1 -GuestAccountName "MuseumGuest" -ConfigureAutoLogon -GuestPasswordPlainText "ChangeThisPassword123!"
+
+Install and apply optional Edge startup/background cleanup:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-GuestProfileReset.ps1 -GuestAccountName "MuseumGuest" -ApplyEdgeCleanup
+
+Verify a custom guest account:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Verify-GuestProfileReset.ps1 -GuestAccountName "MuseumGuest"
+
+Verify a custom guest account and expected autologon:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Verify-GuestProfileReset.ps1 -GuestAccountName "MuseumGuest" -ExpectedAutoLogon
+
+Security note:
+The autologon example stores the guest password in Windows Winlogon registry values. Use only if approved by your organization.
